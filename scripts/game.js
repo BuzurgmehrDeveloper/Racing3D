@@ -54,8 +54,6 @@
         windowColors: [0x34d399, 0x22d3ee, 0xa7f3d0]
       }
     ];
-    const OPEN_WORLD_PRICE = 3000;
-
     const CARS_DATA = [
       {
         id: 'pulse_gt',
@@ -157,6 +155,7 @@
       coins: 150,
       bestDistance: 0,
       missionIndex: 0,
+      raceLevelsUnlocked: false,
       openWorldOwned: false,
       selectedMapId: 'neon_city',
       ownedMaps: ['neon_city'],
@@ -1985,6 +1984,8 @@
     let nearMissComboTimer = 0;
     let vehicleContactCooldown = 0;
     let nextTrafficSpawnDist = 35;
+    let trafficDensityPhase = 'sparse';
+    let nextTrafficPhaseDist = 500;
     let nextOpenTrafficSpawnTime = 0;
     let nextAerialSpawnDist = 950;
     let nitroFuel = 100;
@@ -2079,7 +2080,7 @@
     }
 
     function areRacesUnlocked() {
-      return (playerState.missionIndex || 0) >= MISSIONS_DATA.length;
+      return playerState.raceLevelsUnlocked === true || (playerState.missionIndex || 0) >= MISSIONS_DATA.length;
     }
 
     function updateProgressionButtons() {
@@ -2094,9 +2095,7 @@
       raceButton.setAttribute('aria-disabled', String(!racesUnlocked));
       raceButton.classList.toggle('opacity-60', !racesUnlocked);
 
-      openWorldButton.innerHTML = playerState.openWorldOwned
-        ? '<span>🌆</span> ОТКРЫТАЯ КАРТА'
-        : `<span>🌆</span> ОТКРЫТЫЙ МИР · ${OPEN_WORLD_PRICE} 🪙`;
+      openWorldButton.innerHTML = '<span>🌆</span> ОТКРЫТЫЙ МИР · НА РАЗРАБОТКЕ';
     }
 
     function updateTopStatsUI() {
@@ -2568,10 +2567,20 @@
       const input = document.getElementById('promo-code-input');
       if (!input) return;
       const code = input.value.trim().toUpperCase();
-      const validCodes = ['ELON', 'MARS', 'VIP', 'ALLCARS'];
-      if (!validCodes.includes(code)) {
+      const carCodes = ['ELON', 'MARS', 'VIP', 'ALLCARS'];
+      const levelCodes = ['ALLLEVELS', 'ALLRACES'];
+      if (!carCodes.includes(code) && !levelCodes.includes(code)) {
         sound.playClick();
-        showToast('Неверный промокод. Попробуйте ELON');
+        showToast('Неверный промокод. Попробуйте ELON или ALLLEVELS');
+        return;
+      }
+      if (levelCodes.includes(code)) {
+        playerState.raceLevelsUnlocked = true;
+        saveProgress();
+        updateProgressionButtons();
+        sound.playCoin();
+        input.value = '';
+        showToast('🏁 Промокод активирован! Все гоночные уровни открыты');
         return;
       }
       playerState.ownedCars = CARS_DATA.map((c) => c.id);
@@ -2739,6 +2748,8 @@
       nearMissComboTimer = 0;
       vehicleContactCooldown = 0;
       nextTrafficSpawnDist = 35;
+      trafficDensityPhase = 'sparse';
+      nextTrafficPhaseDist = 450 + Math.random() * 500;
       nextOpenTrafficSpawnTime = 0;
       nextAerialSpawnDist = 950;
       nitroFuel = 100;
@@ -2753,7 +2764,13 @@
       }
       if (!isFreeDrive) spawnBotRacers();
       if (!openWorldDrive) {
-        [-35, -75, -115, -155, -195, -225].forEach((zPos) => spawnTrafficCar(zPos));
+        const densityRoll = Math.random();
+        trafficDensityPhase = densityRoll < 0.12 ? 'jam' : densityRoll < 0.42 ? 'sparse' : 'empty';
+        if (trafficDensityPhase === 'jam') {
+          [-35, -75, -115, -155, -195, -225, -260].forEach((zPos) => spawnTrafficCar(zPos));
+        } else if (trafficDensityPhase === 'sparse') {
+          [-55, -115, -175].forEach((zPos) => spawnTrafficCar(zPos));
+        }
       } else if (openWorldDrive) {
         for (let i = 0; i < 10; i++) spawnOpenWorldTraffic();
         nextOpenTrafficSpawnTime = performance.now() + 180;
@@ -3162,18 +3179,7 @@
     });
     document.getElementById('btn-open-world-map').addEventListener('click', () => {
       sound.init();
-      if (!playerState.openWorldOwned) {
-        if (playerState.coins < OPEN_WORLD_PRICE) {
-          showToast(`Недостаточно монет: нужно ещё ${OPEN_WORLD_PRICE - playerState.coins} 🪙`);
-          return;
-        }
-        playerState.coins -= OPEN_WORLD_PRICE;
-        playerState.openWorldOwned = true;
-        saveProgress();
-        updateTopStatsUI();
-        sound.playCoin();
-      }
-      startNewRace(false, true, true);
+      showToast('🌆 Открытый мир находится на разработке');
     });
     document.getElementById('btn-open-race-levels').addEventListener('click', () => {
       sound.playClick();
@@ -3621,9 +3627,22 @@
             posAttr.needsUpdate = true;
           }
 
-          if (distanceMeters >= nextTrafficSpawnDist && trafficList.length < 14) {
+          if (distanceMeters >= nextTrafficPhaseDist) {
+            const densityRoll = Math.random();
+            trafficDensityPhase = densityRoll < 0.10 ? 'jam' : densityRoll < 0.48 ? 'sparse' : 'empty';
+            nextTrafficPhaseDist = distanceMeters + 420 + Math.random() * 620;
+          }
+
+          const trafficMax = trafficDensityPhase === 'jam' ? 20 : trafficDensityPhase === 'sparse' ? 9 : 3;
+          const trafficInterval = trafficDensityPhase === 'jam'
+            ? 58 + Math.random() * 35
+            : trafficDensityPhase === 'sparse'
+              ? 180 + Math.random() * 120
+              : 420 + Math.random() * 280;
+
+          if (trafficDensityPhase !== 'empty' && distanceMeters >= nextTrafficSpawnDist && trafficList.length < trafficMax) {
             spawnTrafficCar(-225);
-            nextTrafficSpawnDist = distanceMeters + 65 + Math.random() * 45;
+            nextTrafficSpawnDist = distanceMeters + trafficInterval;
           }
 
           if (distanceMeters >= nextAerialSpawnDist && aerialHazardsList.length < 3) {
