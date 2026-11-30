@@ -174,6 +174,118 @@
         padding: max(0.5rem, env(safe-area-inset-top)) 0.5rem max(1.15rem, env(safe-area-inset-bottom));
       }
       #screen-hud > div:first-child {
+        gap: 0.35rem;
+      }
+      #screen-hud > div:first-child > .glass-panel {
+        max-width: calc(100vw - 6.75rem);
+        gap: 0.35rem;
+        padding: 0.38rem 0.48rem;
+        border-radius: 0.75rem;
+      }
+      #screen-hud > div:first-child > .glass-panel > div:not(.w-px) {
+        min-width: 0;
+      }
+      #screen-hud > div:first-child > .glass-panel > div:nth-of-type(odd) {
+        max-width: 5.25rem;
+      }
+      #screen-hud > div:first-child > .glass-panel > div > div:first-child {
+        margin-bottom: 0.05rem;
+        font-size: 0.48rem;
+        line-height: 1.05;
+        letter-spacing: 0.02em;
+      }
+      #screen-hud #hud-speed,
+      #screen-hud #hud-distance,
+      #screen-hud #hud-coins {
+        font-size: 0.82rem;
+        line-height: 1;
+      }
+      #screen-hud #hud-speed + span {
+        font-size: 0.48rem;
+      }
+      #screen-hud > div:first-child > .glass-panel > .h-8,
+      #screen-hud > div:first-child > .glass-panel > div.w-px {
+        height: 1.55rem;
+      }
+      #screen-hud > div:first-child > .pointer-events-auto {
+        gap: 0.35rem;
+      }
+      #screen-hud #btn-hud-cam,
+      #screen-hud #btn-hud-pause {
+        width: 2.35rem;
+        height: 2.35rem;
+        padding: 0.35rem;
+        border-radius: 0.75rem;
+        font-size: 0.78rem;
+      }
+      #touch-controls {
+        position: fixed;
+        left: max(0.75rem, env(safe-area-inset-left));
+        right: max(0.75rem, env(safe-area-inset-right));
+        bottom: max(0.75rem, env(safe-area-inset-bottom));
+        width: auto;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        touch-action: none;
+        pointer-events: none;
+      }
+      #touch-controls > div {
+        pointer-events: auto;
+      }
+      #touch-controls > div:first-child {
+        gap: 0.65rem;
+        margin-right: auto;
+      }
+      #touch-controls > div:nth-child(2) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(3.75rem, 4.25rem));
+        gap: 0.45rem;
+        justify-content: end;
+      }
+      #touch-controls button {
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 22px rgba(0, 0, 0, 0.38);
+      }
+      #touch-controls #touch-left,
+      #touch-controls #touch-right {
+        width: clamp(4.25rem, 19vw, 5.25rem);
+        height: clamp(4.25rem, 19vw, 5.25rem);
+        border-radius: 1.35rem;
+        font-size: 1.75rem;
+      }
+      #touch-controls #touch-gas,
+      #touch-controls #touch-brake,
+      #touch-controls #touch-jump,
+      #touch-controls #touch-fly,
+      #touch-controls #touch-nitro {
+        width: 100%;
+        min-height: 3.75rem;
+        height: 3.75rem;
+        padding: 0.35rem;
+        border-radius: 1.15rem;
+        font-size: 0.7rem;
+      }
+      #touch-controls #touch-gas {
+        grid-row: 1;
+        grid-column: 1;
+      }
+      #touch-controls #touch-nitro {
+        grid-row: 1;
+        grid-column: 2;
+      }
+      #touch-controls #touch-brake {
+        grid-row: 2;
+        grid-column: 1 / -1;
+      }
+      #touch-controls #touch-jump,
+      #touch-controls #touch-fly {
+        grid-row: 2;
+        grid-column: 1;
+      }
+      #screen-hud > div:first-child {
         align-items: flex-start;
       }
       #screen-hud > div:first-child > .glass-panel {
@@ -238,6 +350,18 @@
         flex-wrap: wrap;
         justify-content: flex-end;
         gap: 0.35rem;
+      }
+      #touch-controls {
+        touch-action: none;
+        pointer-events: none;
+      }
+      #touch-controls > div {
+        pointer-events: auto;
+      }
+      #touch-controls button {
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
       }
       #screen-hud #touch-left,
       #screen-hud #touch-right,

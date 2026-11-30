@@ -2765,9 +2765,17 @@
       if (!isFreeDrive) spawnBotRacers();
       if (!openWorldDrive) {
         const densityRoll = Math.random();
-        trafficDensityPhase = densityRoll < 0.12 ? 'jam' : densityRoll < 0.42 ? 'sparse' : 'empty';
+        trafficDensityPhase = densityRoll < 0.12
+          ? 'jam'
+          : densityRoll < 0.80
+            ? 'dense'
+            : densityRoll < 0.95
+              ? 'sparse'
+              : 'empty';
         if (trafficDensityPhase === 'jam') {
-          [-35, -75, -115, -155, -195, -225, -260].forEach((zPos) => spawnTrafficCar(zPos));
+          [-35, -65, -95, -125, -155, -185, -215, -245, -275].forEach((zPos) => spawnTrafficCar(zPos));
+        } else if (trafficDensityPhase === 'dense') {
+          [-35, -75, -115, -155, -195, -235].forEach((zPos) => spawnTrafficCar(zPos));
         } else if (trafficDensityPhase === 'sparse') {
           [-55, -115, -175].forEach((zPos) => spawnTrafficCar(zPos));
         }
@@ -3297,18 +3305,20 @@
       const start = (e) => {
         e.preventDefault();
         sound.init();
+        if (e.currentTarget.setPointerCapture && e.pointerId !== undefined) {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }
         inputState[keyName] = true;
       };
       const end = (e) => {
         e.preventDefault();
         inputState[keyName] = false;
       };
-      btn.addEventListener('mousedown', start);
-      btn.addEventListener('mouseup', end);
-      btn.addEventListener('mouseleave', end);
-      btn.addEventListener('touchstart', start, { passive: false });
-      btn.addEventListener('touchend', end, { passive: false });
-      btn.addEventListener('touchcancel', end, { passive: false });
+      btn.addEventListener('pointerdown', start, { passive: false });
+      btn.addEventListener('pointerup', end, { passive: false });
+      btn.addEventListener('pointercancel', end, { passive: false });
+      btn.addEventListener('lostpointercapture', end, { passive: false });
+      btn.addEventListener('contextmenu', (e) => e.preventDefault(), { passive: false });
     }
     bindHoldButton('touch-left', 'left');
     bindHoldButton('touch-right', 'right');
@@ -3629,16 +3639,30 @@
 
           if (distanceMeters >= nextTrafficPhaseDist) {
             const densityRoll = Math.random();
-            trafficDensityPhase = densityRoll < 0.10 ? 'jam' : densityRoll < 0.48 ? 'sparse' : 'empty';
-            nextTrafficPhaseDist = distanceMeters + 420 + Math.random() * 620;
+            trafficDensityPhase = densityRoll < 0.12
+              ? 'jam'
+              : densityRoll < 0.78
+                ? 'dense'
+                : densityRoll < 0.94
+                  ? 'sparse'
+                  : 'empty';
+            nextTrafficPhaseDist = distanceMeters + 500 + Math.random() * 500;
           }
 
-          const trafficMax = trafficDensityPhase === 'jam' ? 20 : trafficDensityPhase === 'sparse' ? 9 : 3;
+          const trafficMax = trafficDensityPhase === 'jam'
+            ? 24
+            : trafficDensityPhase === 'dense'
+              ? 18
+              : trafficDensityPhase === 'sparse'
+                ? 8
+                : 2;
           const trafficInterval = trafficDensityPhase === 'jam'
-            ? 58 + Math.random() * 35
-            : trafficDensityPhase === 'sparse'
-              ? 180 + Math.random() * 120
-              : 420 + Math.random() * 280;
+            ? 38 + Math.random() * 28
+            : trafficDensityPhase === 'dense'
+              ? 72 + Math.random() * 42
+              : trafficDensityPhase === 'sparse'
+                ? 170 + Math.random() * 90
+                : 520 + Math.random() * 260;
 
           if (trafficDensityPhase !== 'empty' && distanceMeters >= nextTrafficSpawnDist && trafficList.length < trafficMax) {
             spawnTrafficCar(-225);
