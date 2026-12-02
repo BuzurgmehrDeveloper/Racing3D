@@ -742,22 +742,43 @@
 
     const auroraRibbons = [];
     [
-      { color: 0x34d399, y: 34, x: -18, rotZ: 0.18 },
-      { color: 0x22d3ee, y: 40, x: 14, rotZ: -0.15 },
-      { color: 0xa7f3d0, y: 30, x: 0, rotZ: 0.06 }
+      { color: 0x34d399, y: 40, x: -18, rotZ: 0.1, width: 176, height: 28 },
+      { color: 0x22d3ee, y: 35, x: 14, rotZ: -0.12, width: 164, height: 23 },
+      { color: 0xa7f3d0, y: 48, x: 0, rotZ: 0.05, width: 184, height: 25 },
+      { color: 0x10b981, y: 32, x: -6, rotZ: -0.04, width: 148, height: 20 }
     ].forEach((cfg, idx) => {
+      const geometry = new THREE.PlaneGeometry(cfg.width, cfg.height, 64, 12);
+      const positions = geometry.attributes.position;
+      for (let row = 0; row <= 12; row += 1) {
+        for (let column = 0; column <= 64; column += 1) {
+          const vertex = row * 65 + column;
+          const x = positions.getX(vertex);
+          const y = positions.getY(vertex);
+          const edgeFade = Math.sin((column / 64) * Math.PI);
+          const foldHeight = 1.5 + (row / 12) * 4.5;
+          positions.setY(
+            vertex,
+            (y + Math.sin(x * 0.055 + idx * 1.8 + row * 0.18) * foldHeight + Math.sin(x * 0.022 - y * 0.12) * 1.6) * edgeFade
+          );
+        }
+      }
+      positions.needsUpdate = true;
+      geometry.computeVertexNormals();
       const ribbon = new THREE.Mesh(
-        new THREE.PlaneGeometry(140, 9, 16, 1),
+        geometry,
         new THREE.MeshBasicMaterial({
           color: cfg.color,
           transparent: true,
-          opacity: 0.28,
+          opacity: 0.2 - idx * 0.025,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
           side: THREE.DoubleSide,
           fog: false
         })
       );
-      ribbon.position.set(cfg.x, cfg.y, -210 - idx * 12);
-      ribbon.rotation.set(0.28, 0, cfg.rotZ);
+      ribbon.position.set(cfg.x, cfg.y, -215 - idx * 9);
+      ribbon.rotation.set(0.12 + idx * 0.025, 0, cfg.rotZ);
+      ribbon.userData.baseY = cfg.y;
       ribbon.visible = false;
       skyDecorGroup.add(ribbon);
       auroraRibbons.push(ribbon);
@@ -889,55 +910,131 @@
       new THREE.MeshStandardMaterial({ color: 0xcffafe, roughness: 0.35, metalness: 0.25 })
     ];
     const cactusMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
-    const pineMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.85 });
+    const cactusMaterials = [
+      cactusMat,
+      new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.88 })
+    ];
+    const pineMaterials = [
+      new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({ color: 0x0f5132, roughness: 0.88 }),
+      new THREE.MeshStandardMaterial({ color: 0x155e4b, roughness: 0.82 })
+    ];
+    const pineTrunkMat = new THREE.MeshStandardMaterial({ color: 0x654b36, roughness: 0.92 });
+    const pineTierGeometry = new THREE.ConeGeometry(1, 1, 7);
+    const pineSnowGeometry = new THREE.ConeGeometry(1, 1, 7);
+    const pineTrunkGeometry = new THREE.CylinderGeometry(1, 1, 1, 7);
     const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.8 });
+    const billboardSurfaceMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const billboardFrameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.4 });
 
     function buildScenery(mapId = playerState.selectedMapId) {
       for (const obj of sceneryObjects) worldGroup.remove(obj);
       sceneryObjects.length = 0;
 
       if (mapId === 'sunset_canyon') {
-        // ЗАКАТНЫЙ КАНЬОН: плоские ступенчатые плато-мезы, кактусы Сагуаро, валуны и пустынные столбики
+        // ЗАКАТНЫЙ КАНЬОН: меняющиеся скальные хребты, извилистая долина и разнокалиберные кактусы
+        let section = 0;
         for (let z = 18; z > -250; z -= 14) {
+          section += 1;
           [-1, 1].forEach((side) => {
             const canyonGroup = new THREE.Group();
-            const baseW = 10 + Math.random() * 8;
-            const baseH = 8 + Math.random() * 15;
-            const baseD = 10 + Math.random() * 7;
+            const baseW = 8 + Math.random() * 12;
+            const baseH = 7 + Math.random() * 18;
+            const baseD = 9 + Math.random() * 11;
             const mat1 = rockMaterials[Math.floor(Math.random() * rockMaterials.length)];
-            const mat2 = rockMaterials[(Math.floor(Math.random() * rockMaterials.length) + 1) % rockMaterials.length];
+            const mat2 = rockMaterials[Math.floor(Math.random() * rockMaterials.length)];
+            const formationType = Math.random();
 
-            // Нижний массивный ярус столовых гор (Mesa)
-            const lowerMesa = new THREE.Mesh(new THREE.BoxGeometry(baseW, baseH * 0.55, baseD), mat1);
-            lowerMesa.position.y = baseH * 0.275;
-            canyonGroup.add(lowerMesa);
+            if (formationType < 0.38) {
+              const lowerMesa = new THREE.Mesh(new THREE.BoxGeometry(baseW, baseH * 0.55, baseD), mat1);
+              lowerMesa.position.y = baseH * 0.275;
+              lowerMesa.rotation.y = (Math.random() - 0.5) * 0.16;
+              canyonGroup.add(lowerMesa);
 
-            // Верхнее плоское плато меньшего размера
-            const upperMesa = new THREE.Mesh(new THREE.BoxGeometry(baseW * 0.65, baseH * 0.45, baseD * 0.68), mat2);
-            upperMesa.position.set(side * 1.1, baseH * 0.72, 0.4);
-            canyonGroup.add(upperMesa);
+              const upperMesa = new THREE.Mesh(
+                new THREE.BoxGeometry(baseW * (0.46 + Math.random() * 0.25), baseH * 0.45, baseD * 0.68),
+                mat2
+              );
+              upperMesa.position.set((Math.random() - 0.5) * baseW * 0.3, baseH * 0.72, (Math.random() - 0.5) * 1.2);
+              upperMesa.rotation.y = lowerMesa.rotation.y;
+              canyonGroup.add(upperMesa);
+            } else if (formationType < 0.72) {
+              const peak = new THREE.Mesh(
+                new THREE.ConeGeometry(baseW * (0.38 + Math.random() * 0.15), baseH, 5 + Math.floor(Math.random() * 3)),
+                mat1
+              );
+              peak.position.y = baseH * 0.48;
+              peak.scale.z = baseD / baseW;
+              peak.rotation.set((Math.random() - 0.5) * 0.12, Math.random() * Math.PI, (Math.random() - 0.5) * 0.16);
+              canyonGroup.add(peak);
+            } else {
+              const ridge = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), mat1);
+              ridge.scale.set(baseW * 0.58, baseH * 0.7, baseD * 0.54);
+              ridge.position.set((Math.random() - 0.5) * 2, baseH * 0.32, 0);
+              canyonGroup.add(ridge);
+              const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), mat2);
+              boulder.scale.set(baseW * 0.22, baseH * 0.3, baseD * 0.24);
+              boulder.position.set(side * baseW * 0.26, baseH * 0.46, -baseD * 0.2);
+              canyonGroup.add(boulder);
+            }
 
-            // Кактус Сагуаро у обочины
-            const cactus = new THREE.Group();
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 3.1, 8), cactusMat);
-            trunk.position.y = 1.55;
-            const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.1, 8), cactusMat);
-            armL.position.set(-0.42, 1.8, 0);
-            armL.rotation.z = 0.45;
-            const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.95, 8), cactusMat);
-            armR.position.set(0.4, 2.05, 0);
-            armR.rotation.z = -0.45;
-            cactus.add(trunk, armL, armR);
-            cactus.position.set(-side * (baseW * 0.5 + 1.8), 0, (Math.random() - 0.5) * 4);
-            canyonGroup.add(cactus);
+            const valleyBend = Math.sin(z * 0.027 + side * 0.85) * 3.2;
+            const xOffset = side * (ROAD_HALF_WIDTH + 4.2 + baseW * 0.5) + valleyBend;
+            if (section % 2 === 0 && side === (section % 4 === 0 ? 1 : -1)) {
+              const cactus = new THREE.Group();
+              const cactusSize = 0.78 + Math.random() * 1.08;
+              const cactusMaterial = cactusMaterials[Math.floor(Math.random() * cactusMaterials.length)];
+              const trunkHeight = (3.2 + Math.random() * 1.8) * cactusSize;
+              const trunkRadius = 0.24 * cactusSize;
+              const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(trunkRadius * 0.88, trunkRadius, trunkHeight, 10),
+                cactusMaterial
+              );
+              trunk.position.y = trunkHeight / 2;
+              const crown = new THREE.Mesh(
+                new THREE.SphereGeometry(trunkRadius * 0.92, 8, 6),
+                cactusMaterial
+              );
+              crown.position.y = trunkHeight;
+              cactus.add(trunk, crown);
 
-            // Деревянно-оранжевый дорожный столбик на обочине
-            const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.1, 0.22), mat2);
-            post.position.set(-side * (baseW * 0.5 + 3.4), 0.55, 0);
-            canyonGroup.add(post);
+              const armCount = Math.random() < 0.34 ? 1 : 2;
+              for (let arm = 0; arm < armCount; arm += 1) {
+                const direction = arm === 0 ? -1 : 1;
+                const armStartY = trunkHeight * (0.42 + Math.random() * 0.22);
+                const armLength = (0.55 + Math.random() * 0.4) * cactusSize;
+                const armRise = (0.85 + Math.random() * 0.75) * cactusSize;
+                const armRadius = trunkRadius * 0.72;
+                const horizontalArm = new THREE.Mesh(
+                  new THREE.CylinderGeometry(armRadius * 0.9, armRadius, armLength, 8),
+                  cactusMaterial
+                );
+                horizontalArm.position.set(direction * armLength / 2, armStartY, 0);
+                horizontalArm.rotation.z = direction * Math.PI / 2;
+                const elbow = new THREE.Mesh(
+                  new THREE.SphereGeometry(armRadius, 8, 6),
+                  cactusMaterial
+                );
+                elbow.position.set(direction * armLength, armStartY, 0);
+                const uprightArm = new THREE.Mesh(
+                  new THREE.CylinderGeometry(armRadius * 0.9, armRadius, armRise, 8),
+                  cactusMaterial
+                );
+                uprightArm.position.set(direction * armLength, armStartY + armRise / 2, 0);
+                const armCrown = new THREE.Mesh(
+                  new THREE.SphereGeometry(armRadius * 0.9, 8, 6),
+                  cactusMaterial
+                );
+                armCrown.position.set(direction * armLength, armStartY + armRise, 0);
+                cactus.add(horizontalArm, elbow, uprightArm, armCrown);
+              }
+              const cactusOffset = ROAD_HALF_WIDTH + 4.5 + Math.max(0, side * valleyBend);
+              cactus.position.set(side * cactusOffset - xOffset, 0, (Math.random() - 0.5) * 7);
+              canyonGroup.add(cactus);
+            }
 
-            const xOffset = side * (ROAD_HALF_WIDTH + 4.2 + baseW * 0.5);
             canyonGroup.position.set(xOffset, 0, z);
             canyonGroup.userData.trackOffsetX = xOffset;
             worldGroup.add(canyonGroup);
@@ -945,76 +1042,112 @@
           });
         }
       } else if (mapId === 'arctic_aurora') {
-        // АРКТИЧЕСКАЯ АВРОРА: острые ледяные кристаллы, заснеженные ели, сугробы и ледяные арки над дорогой
-        let stepIdx = 0;
-        for (let z = 18; z > -250; z -= 13) {
-          stepIdx++;
+        // АРКТИЧЕСКАЯ АВРОРА: неровная снежная местность и хвойный лес за обочинами
+        for (let z = 18; z > -250; z -= 10) {
           [-1, 1].forEach((side) => {
             const arcticGroup = new THREE.Group();
-            const spireH = 9 + Math.random() * 17;
-            const spireR = 2.5 + Math.random() * 2.5;
-            const mat = iceMaterials[Math.floor(Math.random() * iceMaterials.length)];
-
-            // Острый ледяной кристалл
-            const spire = new THREE.Mesh(new THREE.ConeGeometry(spireR, spireH, 5), mat);
-            spire.position.y = spireH / 2 - 0.2;
-            spire.rotation.z = side * -0.08;
-            arcticGroup.add(spire);
-
-            // Заснеженная северная ель ближе к обочине
-            const tree = new THREE.Group();
-            for (let tier = 0; tier < 3; tier++) {
-              const cone = new THREE.Mesh(new THREE.ConeGeometry(1.35 - tier * 0.32, 2.1, 7), pineMat);
-              cone.position.y = 1.4 + tier * 1.25;
-              const snowCap = new THREE.Mesh(new THREE.ConeGeometry(1.1 - tier * 0.26, 0.85, 7), snowCapMat);
-              snowCap.position.y = 1.95 + tier * 1.25;
-              tree.add(cone, snowCap);
+            const terrainWidth = 3.5 + Math.random() * 4.5;
+            for (let moundIndex = 0; moundIndex < 2; moundIndex += 1) {
+              const mound = new THREE.Mesh(
+                new THREE.SphereGeometry(1, 9, 7),
+                moundIndex === 1 ? iceMaterials[Math.floor(Math.random() * iceMaterials.length)] : snowCapMat
+              );
+              const moundWidth = 1.5 + Math.random() * 1.7;
+              const moundHeight = 0.18 + Math.random() * 0.35;
+              mound.scale.set(moundWidth, moundHeight, 1.8 + Math.random() * 1.7);
+              mound.position.set(
+                side * (0.6 + Math.random() * terrainWidth * 0.18),
+                moundHeight * 0.48,
+                (Math.random() - 0.5) * 12
+              );
+              mound.rotation.y = Math.random() * Math.PI;
+              arcticGroup.add(mound);
             }
-            tree.position.set(-side * (spireR + 1.4), 0, 2.2);
-            arcticGroup.add(tree);
 
-            // Снежный сугроб
-            const drift = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 8), snowCapMat);
-            drift.scale.set(1.3, 0.38, 1.4);
-            drift.position.set(-side * (spireR + 0.6), 0.25, -2.0);
-            arcticGroup.add(drift);
+            const treeCount = 5 + Math.floor(Math.random() * 3);
+            const treeTrunks = new THREE.InstancedMesh(pineTrunkGeometry, pineTrunkMat, treeCount);
+            treeTrunks.count = 0;
+            const treeCones = pineMaterials.map((material) => {
+              const instances = new THREE.InstancedMesh(pineTierGeometry, material, treeCount * 4);
+              instances.count = 0;
+              return instances;
+            });
+            const snowCaps = new THREE.InstancedMesh(pineSnowGeometry, snowCapMat, treeCount * 2);
+            snowCaps.count = 0;
+            const treeMarker = new THREE.Object3D();
+            for (let treeIndex = 0; treeIndex < treeCount; treeIndex += 1) {
+              const tierCount = 2 + Math.floor(Math.random() * 3);
+              const treeScale = 0.58 + Math.random() * 1.12;
+              const trunkHeight = (0.68 + Math.random() * 0.22) * treeScale;
+              const treeX = side * (terrainWidth * 0.16 + 0.6 + treeIndex * 1.1);
+              const treeZ = -5.5 + treeIndex * 1.8 + (Math.random() - 0.5) * 2;
+              treeMarker.position.set(treeX, trunkHeight / 2, treeZ);
+              treeMarker.scale.set(0.18 * treeScale, trunkHeight, 0.18 * treeScale);
+              treeMarker.rotation.set(0, Math.random() * Math.PI, 0);
+              treeMarker.updateMatrix();
+              treeTrunks.setMatrixAt(treeTrunks.count, treeMarker.matrix);
+              treeTrunks.count += 1;
 
-            const xOffset = side * (ROAD_HALF_WIDTH + 4.8 + spireR * 0.6);
+              for (let tier = 0; tier < tierCount; tier += 1) {
+                const tierWidth = (0.85 + (tierCount - tier) * (0.2 + Math.random() * 0.2)) * treeScale;
+                const tierHeight = (1.4 + Math.random() * 0.9) * treeScale;
+                const tierY = (0.8 + tier * (0.9 + Math.random() * 0.2)) * treeScale;
+                treeMarker.position.set(
+                  treeX + (Math.random() - 0.5) * 0.35,
+                  tierY,
+                  treeZ + (Math.random() - 0.5) * 0.35
+                );
+                treeMarker.scale.set(tierWidth, tierHeight, tierWidth);
+                treeMarker.rotation.set(0, Math.random() * Math.PI, 0);
+                treeMarker.updateMatrix();
+                const coneInstances = treeCones[Math.floor(Math.random() * treeCones.length)];
+                coneInstances.setMatrixAt(coneInstances.count, treeMarker.matrix);
+                coneInstances.count += 1;
+
+                if (tier === tierCount - 1 || (tier === 1 && tierCount > 2 && Math.random() < 0.3)) {
+                  treeMarker.position.y = tierY + tierHeight * 0.16;
+                  treeMarker.scale.set(
+                    tierWidth * (0.62 + Math.random() * 0.2),
+                    tierHeight * 0.34,
+                    tierWidth * (0.62 + Math.random() * 0.2)
+                  );
+                  treeMarker.updateMatrix();
+                  snowCaps.setMatrixAt(snowCaps.count, treeMarker.matrix);
+                  snowCaps.count += 1;
+                }
+              }
+            }
+            [treeTrunks, ...treeCones, snowCaps].forEach((instances) => {
+              instances.instanceMatrix.needsUpdate = true;
+              arcticGroup.add(instances);
+            });
+
+            const xOffset = side * (ROAD_HALF_WIDTH + 3.4 + terrainWidth * 0.2);
             arcticGroup.position.set(xOffset, 0, z);
             arcticGroup.userData.trackOffsetX = xOffset;
             worldGroup.add(arcticGroup);
             sceneryObjects.push(arcticGroup);
           });
-
-          // Каждые 4 шага — ледяная кристаллическая арка над дорогой
-          if (stepIdx % 4 === 0) {
-            const iceArch = new THREE.Group();
-            const archMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.72 });
-            const leftIce = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 6.2, 6), archMat);
-            leftIce.position.set(-ROAD_HALF_WIDTH - 0.3, 3.0, 0);
-            leftIce.rotation.z = -0.18;
-            const rightIce = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 6.2, 6), archMat);
-            rightIce.position.set(ROAD_HALF_WIDTH + 0.3, 3.0, 0);
-            rightIce.rotation.z = 0.18;
-            const topIce = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH + 0.4, 0.26, 0.35), archMat);
-            topIce.position.set(0, 5.8, 0);
-            iceArch.add(leftIce, rightIce, topIce);
-            iceArch.position.set(0, 0, z);
-            iceArch.userData.trackOffsetX = 0;
-            worldGroup.add(iceArch);
-            sceneryObjects.push(iceArch);
-          }
         }
       } else {
-        // НЕОНОВЫЙ МЕГАПОЛИС: небоскрёбы с неоновыми окнами, голографические билборды и фонарные опоры
+        // НЕОНОВЫЙ МЕГАПОЛИС: разные силуэты зданий, рекламные панели и редкие уличные фонари
         let blockIdx = 0;
         for (let z = 18; z > -250; z -= 14) {
           blockIdx++;
           [-1, 1].forEach((side) => {
             const bGroup = new THREE.Group();
-            const bw = 6.5 + Math.random() * 6.5;
-            const bh = 16 + Math.random() * 28;
-            const bd = 7 + Math.random() * 6;
+            const buildingType = Math.floor(Math.random() * 3);
+            const bw = buildingType === 0
+              ? 7 + Math.random() * 5
+              : buildingType === 1
+                ? 10 + Math.random() * 6
+                : 14 + Math.random() * 5;
+            const bh = buildingType === 0
+              ? 27 + Math.random() * 21
+              : buildingType === 1
+                ? 14 + Math.random() * 18
+                : 9 + Math.random() * 12;
+            const bd = 7 + Math.random() * 8;
             const mat = buildingMaterials[Math.floor(Math.random() * buildingMaterials.length)];
             const winMat = windowStripMaterials[Math.floor(Math.random() * windowStripMaterials.length)];
 
@@ -1022,30 +1155,136 @@
             bMesh.position.y = bh / 2;
             bGroup.add(bMesh);
 
-            const stripCount = Math.max(3, Math.floor(bh / 4.5));
+            const stripCount = Math.max(2, Math.floor(bh / (3.8 + Math.random() * 2.4)));
             for (let s = 1; s < stripCount; s++) {
-              const strip = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.16, 0.22, bd + 0.16), winMat);
+              const strip = new THREE.Mesh(
+                new THREE.BoxGeometry(bw + 0.16, 0.1 + Math.random() * 0.12, bd + 0.16),
+                winMat
+              );
               strip.position.y = (s / stripCount) * bh;
               bGroup.add(strip);
             }
 
-            if (blockIdx % 2 === 0) {
-              const billboard = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.2, 4.4), winMat);
-              billboard.position.set(-side * (bw * 0.5 + 0.35), 7.5, 0);
-              bGroup.add(billboard);
+            if (buildingType === 1 || Math.random() < 0.5) {
+              const roofWidth = bw * (0.52 + Math.random() * 0.28);
+              const roof = new THREE.Mesh(
+                new THREE.BoxGeometry(roofWidth, 1.2 + Math.random() * 2.4, bd * 0.72),
+                buildingMaterials[Math.floor(Math.random() * buildingMaterials.length)]
+              );
+              roof.position.set((Math.random() - 0.5) * bw * 0.18, bh + roof.geometry.parameters.height / 2, 0);
+              bGroup.add(roof);
             }
 
-            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5.4, 8), steelMat);
-            pole.position.set(-side * (bw * 0.5 + 4.4), 2.7, 0);
-            const lampArm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.22), winMat);
-            lampArm.position.set(-side * (bw * 0.5 + 3.7), 5.35, 0);
-            bGroup.add(pole, lampArm);
+            if (blockIdx % 3 === 0 && side === (Math.floor(blockIdx / 3) % 2 === 0 ? -1 : 1)) {
+              const billboardY = Math.min(bh * 0.64, 10 + Math.random() * 5);
+              const billboardX = -side * (bw / 2 + 0.2);
+              const billboardBack = new THREE.Mesh(
+                new THREE.BoxGeometry(0.2, 3.2, 4.9),
+                billboardFrameMat
+              );
+              billboardBack.position.set(billboardX, billboardY, 0);
+              bGroup.add(billboardBack);
+
+              const billboard = new THREE.Mesh(
+                new THREE.PlaneGeometry(4.5, 2.8),
+                billboardSurfaceMat
+              );
+              billboard.name = 'advertising-slot';
+              billboard.userData.adSlot = { imageUrl: null, mapId };
+              billboard.position.set(-side * (bw / 2 + 0.32), billboardY, 0);
+              billboard.rotation.y = -side * Math.PI / 2;
+              bGroup.add(billboard);
+
+              const frameX = -side * (bw / 2 + 0.34);
+              [-2.35, 2.35].forEach((frameZ) => {
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.05, 0.1), billboardFrameMat);
+                rail.position.set(frameX, billboardY, frameZ);
+                bGroup.add(rail);
+              });
+              [-1.52, 1.52].forEach((frameY) => {
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 4.8), billboardFrameMat);
+                rail.position.set(frameX, billboardY + frameY, 0);
+                bGroup.add(rail);
+              });
+            }
+
+            if (blockIdx % 3 === 0 && side === (Math.floor(blockIdx / 3) % 2 === 0 ? -1 : 1)) {
+              const lampHeight = 5.1 + Math.random() * 1.4;
+              const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, lampHeight, 8), steelMat);
+              pole.position.set(-side * (bw * 0.5 + 4.4), lampHeight / 2, 0);
+              const lampArm = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.12, 0.24), steelMat);
+              lampArm.position.set(-side * (bw * 0.5 + 3.75), lampHeight - 0.12, 0);
+              const bulb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.2, 10, 8),
+                new THREE.MeshBasicMaterial({ color: winMat.color, toneMapped: false })
+              );
+              bulb.position.set(-side * (bw * 0.5 + 3.08), lampHeight - 0.22, 0);
+              const lampLight = new THREE.PointLight(winMat.color, 2.1, 25, 2);
+              lampLight.position.copy(bulb.position);
+              bGroup.add(pole, lampArm, bulb, lampLight);
+            }
 
             const xOffset = side * (ROAD_HALF_WIDTH + 5.2 + bw * 0.5);
             bGroup.position.set(xOffset, 0, z);
             bGroup.userData.trackOffsetX = xOffset;
             worldGroup.add(bGroup);
             sceneryObjects.push(bGroup);
+
+            if (blockIdx % 8 === 0 && side === -1) {
+              const gantry = new THREE.Group();
+              const gantryWidth = ROAD_WIDTH + 5.2;
+              const gantryHeight = 8.8 + Math.random() * 0.6;
+              const signType = Math.floor(blockIdx / 8) % 3;
+              const panelSpecs = signType === 0
+                ? [{ x: 0, width: gantryWidth - 0.6, height: 2.6, format: 'wide' }]
+                : signType === 1
+                  ? [
+                    { x: -3.3, width: 6.4, height: 2.4, format: 'split-left' },
+                    { x: 3.2, width: 5.0, height: 1.9, format: 'split-right' }
+                  ]
+                  : [{ x: 1.4, width: 8.2, height: 3.0, format: 'compact' }];
+              panelSpecs.forEach((panel) => {
+                const panelY = gantryHeight - panel.height / 2 - 0.2;
+                const backing = new THREE.Mesh(
+                  new THREE.BoxGeometry(panel.width, panel.height, 0.24),
+                  billboardFrameMat
+                );
+                backing.position.set(panel.x, panelY, 0);
+                const surface = new THREE.Mesh(
+                  new THREE.PlaneGeometry(panel.width - 0.3, panel.height - 0.3),
+                  billboardSurfaceMat
+                );
+                surface.name = 'advertising-slot';
+                surface.userData.adSlot = {
+                  imageUrl: null,
+                  mapId,
+                  placement: 'overhead',
+                  format: panel.format
+                };
+                surface.position.set(panel.x, panelY, 0.13);
+                gantry.add(backing, surface);
+              });
+              const crossbar = new THREE.Mesh(
+                new THREE.BoxGeometry(gantryWidth + 0.5, 0.22, 0.34),
+                steelMat
+              );
+              crossbar.position.y = gantryHeight;
+              gantry.add(crossbar);
+
+              [-1, 1].forEach((postSide) => {
+                const post = new THREE.Mesh(
+                  new THREE.CylinderGeometry(0.13, 0.18, gantryHeight, 8),
+                  steelMat
+                );
+                post.position.set(postSide * (ROAD_HALF_WIDTH + 2.6), gantryHeight / 2, 0);
+                gantry.add(post);
+              });
+
+              gantry.position.z = z;
+              gantry.userData.trackOffsetX = 0;
+              worldGroup.add(gantry);
+              sceneryObjects.push(gantry);
+            }
           });
         }
       }
@@ -3624,6 +3863,8 @@
           if (auroraRibbons[0].visible) {
             auroraRibbons.forEach((r, idx) => {
               r.position.x = Math.sin(now * 0.001 + idx * 1.7) * 18;
+              r.position.y = r.userData.baseY + Math.sin(now * 0.0007 + idx * 1.4) * 1.4;
+              r.material.opacity = 0.18 - idx * 0.025 + Math.sin(now * 0.0008 + idx) * 0.04;
             });
           }
           if (snowParticles.visible) {
